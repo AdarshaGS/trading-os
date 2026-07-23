@@ -1,0 +1,7 @@
+# Activate with SPRING_PROFILES_ACTIVE=local (or --spring.profiles.active=local) to run without
+# a MySQL instance at all - useful for quick local dev before the docker-compose stack is up.
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration

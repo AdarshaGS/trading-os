@@ -1,0 +1,53 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: trading-os
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:trading_os}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata
+    username: ${DB_USERNAME:trading_os}
+    password: ${DB_PASSWORD:trading_os}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+trading:
+  market-data:
+    # Populate from NSE's official yearly holiday circular. Intentionally not hardcoded in Java
+    # since it changes every year - a stale hardcoded list would silently misclassify trading days.
+    holidays: []
+    cache-size-per-instrument: 500
+  paper-trading:
+    starting-cash-amount: 1000000
+  strategy-engine:
+    # No scanner-service yet (Phase 2), so this is a static watchlist rather than ranked candidates.
+    watchlist:
+      - RELIANCE
+      - TCS
+      - INFY
+    interval: ONE_DAY
+    history-lookback: 50
+    # Disabled by default - use the dashboard's "Evaluate now" button or POST /strategies/evaluate
+    # to run a cycle on demand instead of waiting on the cron.
+    scheduler-enabled: false
+    evaluation-cron: "0 45 15 * * MON-FRI"
+  strategy:
+    ema-crossover:
+      short-period: 9
+      long-period: 21
+      stop-loss-percent: 3.0
+      target-percent: 6.0

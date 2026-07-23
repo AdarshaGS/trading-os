@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trading-os dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --gridline: #e1e0d9;
+    --border: rgba(11, 11, 11, 0.10);
+    --good: #0ca30c;
+    --warning: #fab219;
+    --critical: #d03b3b;
+    --delta-good-text: #006300;
+    --accent: #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --gridline: #2c2c2a;
+      --border: rgba(255, 255, 255, 0.10);
+      --good: #0ca30c;
+      --warning: #fab219;
+      --critical: #e66767;
+      --delta-good-text: #0ca30c;
+      --accent: #3987e5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+  }
+  header {
+    padding: 20px 24px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .meta { color: var(--text-muted); font-size: 13px; }
+  main {
+    padding: 0 24px 40px;
+    display: grid;
+    gap: 20px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+  }
+  .stat-tile {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .stat-tile .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .stat-tile .value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stat-tile .value.positive { color: var(--delta-good-text); }
+  .stat-tile .value.negative { color: var(--critical); }
+  section {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  section h2 {
+    font-size: 14px;
+    margin: 0 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--gridline); font-variant-numeric: tabular-nums; }
+  th { color: var(--text-muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
+  tr:last-child td { border-bottom: none; }
+  .empty { color: var(--text-muted); font-size: 13px; padding: 12px 4px; text-align: left; font-variant-numeric: normal; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    white-space: nowrap;
+  }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .badge.status-filled { color: var(--delta-good-text); background: color-mix(in srgb, var(--good) 16%, transparent); }
+  .badge.status-filled::before { background: var(--good); }
+  .badge.status-rejected, .badge.status-cancelled, .badge.status-expired {
+    color: var(--critical); background: color-mix(in srgb, var(--critical) 14%, transparent);
+  }
+  .badge.status-rejected::before, .badge.status-cancelled::before, .badge.status-expired::before { background: var(--critical); }
+  .badge.status-pending, .badge.status-partially_filled {
+    color: #8a6400; background: color-mix(in srgb, var(--warning) 25%, transparent);
+  }
+  @media (prefers-color-scheme: dark) {
+    .badge.status-pending, .badge.status-partially_filled { color: var(--warning); }
+  }
+  .badge.status-pending::before, .badge.status-partially_filled::before { background: var(--warning); }
+  .badge.status-new { color: var(--text-secondary); background: var(--gridline); }
+  .badge.status-new::before { background: var(--text-muted); }
+  .badge.active { color: var(--delta-good-text); background: color-mix(in srgb, var(--good) 16%, transparent); }
+  .badge.active::before { background: var(--good); }
+  .badge.inactive { color: var(--text-secondary); background: var(--gridline); }
+  .badge.inactive::before { background: var(--text-muted); }
+  button {
+    font: inherit;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--text-primary);
+    padding: 5px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button + button { margin-left: 6px; }
+  button.primary { background: var(--accent); color: white; border-color: transparent; font-size: 13px; padding: 7px 16px; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  form.papertrade { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  form.papertrade label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-secondary); gap: 4px; }
+  form.papertrade input, form.papertrade select {
+    font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--page); color: var(--text-primary); min-width: 110px;
+  }
+  .toast { font-size: 13px; padding: 8px 12px; border-radius: 6px; margin-top: 12px; }
+  .toast.error { background: color-mix(in srgb, var(--critical) 12%, transparent); color: var(--critical); }
+  .toast.ok { background: color-mix(in srgb, var(--good) 12%, transparent); color: var(--delta-good-text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>trading-os</h1>
+  <div class="meta" id="lastUpdated">loading…</div>
+</header>
+<main>
+  <div class="stat-row" id="statRow"></div>
+
+  <section>
+    <h2>Strategies
+      <span>
+        <button id="evaluateBtn" type="button">Evaluate now</button>
+        <button id="refreshBtn" type="button">Refresh</button>
+      </span>
+    </h2>
+    <table id="strategiesTable"></table>
+    <div id="evaluateResult"></div>
+  </section>
+
+  <section>
+    <h2>Place a paper trade</h2>
+    <form class="papertrade" id="paperTradeForm">
+      <label>Symbol <input name="symbol" required placeholder="RELIANCE" autocomplete="off"></label>
+      <label>Side
+        <select name="side">
+          <option value="BUY">BUY</option>
+          <option value="SELL">SELL</option>
+        </select>
+      </label>
+      <label>Order type
+        <select name="orderType" id="orderTypeSelect">
+          <option value="MARKET">MARKET</option>
+          <option value="LIMIT">LIMIT</option>
+        </select>
+      </label>
+      <label>Quantity <input name="quantity" type="number" min="1" step="1" required value="1"></label>
+      <label id="limitPriceLabel" style="display:none">Limit price <input name="limitPrice" type="number" min="0" step="0.01"></label>
+      <button class="primary" type="submit">Place order</button>
+    </form>
+    <div id="paperTradeResult"></div>
+  </section>
+
+  <section>
+    <h2>Orders</h2>
+    <table id="ordersTable"></table>
+  </section>
+
+  <section>
+    <h2>Positions</h2>
+    <table id="positionsTable"></table>
+  </section>
+</main>
+
+<script>
+  const $ = (sel) => document.querySelector(sel);
+
+  async function api(path, options) {
+    const res = await fetch(path, options);
+    if (!res.ok) {
+      let message = res.status + ' ' + res.statusText;
+      try {
+        const body = await res.json();
+        if (body && body.message) message = body.message;
+      } catch (e) { /* no JSON body */ }
+      throw new Error(message);
+    }
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  function money(amount) {
+    if (amount === null || amount === undefined) return '—';
+    return '₹' + Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function qty(q) { return q ? q.value : '—'; }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function renderStats(portfolio) {
+    const cash = Number(portfolio.cash.amount);
+    const unrealized = Number(portfolio.unrealizedPnl.amount);
+    const cls = unrealized > 0 ? 'positive' : unrealized < 0 ? 'negative' : '';
+    $('#statRow').innerHTML = `
+      <div class="stat-tile"><div class="label">Cash</div><div class="value">${money(cash)}</div></div>
+      <div class="stat-tile"><div class="label">Unrealized PnL</div><div class="value ${cls}">${money(unrealized)}</div></div>
+      <div class="stat-tile"><div class="label">Total equity</div><div class="value">${money(cash + unrealized)}</div></div>
+      <div class="stat-tile"><div class="label">Open positions</div><div class="value">${portfolio.openPositions.length}</div></div>
+    `;
+  }
+
+  function renderStrategies(views) {
+    const rows = views.map((v) => `
+      <tr title="${escapeHtml(v.metadata.description)}">
+        <td>${escapeHtml(v.metadata.id)}</td>
+        <td>${escapeHtml(v.metadata.name)}</td>
+        <td>${escapeHtml(v.metadata.version)}</td>
+        <td><span class="badge ${v.active ? 'active' : 'inactive'}">${v.active ? 'Active' : 'Inactive'}</span></td>
+        <td>
+          <button data-action="start" data-id="${escapeHtml(v.metadata.id)}" ${v.active ? 'disabled' : ''}>Start</button>
+          <button data-action="stop" data-id="${escapeHtml(v.metadata.id)}" ${v.active ? '' : 'disabled'}>Stop</button>
+        </td>
+      </tr>`).join('');
+    $('#strategiesTable').innerHTML = views.length
+      ? `<thead><tr><th>ID</th><th>Name</th><th>Version</th><th>State</th><th></th></tr></thead><tbody>${rows}</tbody>`
+      : `<tbody><tr><td class="empty" colspan="5">No strategies registered yet — add a strategy-implementations module (implementing TradingStrategy) and it'll show up here.</td></tr></tbody>`;
+  }
+
+  function renderOrders(orders) {
+    const rows = [...orders].reverse().map((o) => `
+      <tr>
+        <td>${escapeHtml(o.instrument.symbol)}</td>
+        <td>${o.side}</td>
+        <td>${o.orderType}</td>
+        <td>${qty(o.quantity)}</td>
+        <td>${qty(o.filledQuantity)}</td>
+        <td><span class="badge status-${o.status.toLowerCase()}">${o.status}</span></td>
+        <td>${new Date(o.placedAt).toLocaleString()}</td>
+      </tr>`).join('');
+    $('#ordersTable').innerHTML = orders.length
+      ? `<thead><tr><th>Symbol</th><th>Side</th><th>Type</th><th>Qty</th><th>Filled</th><th>Status</th><th>Placed</th></tr></thead><tbody>${rows}</tbody>`
+      : `<tbody><tr><td class="empty" colspan="7">No orders yet — place one below.</td></tr></tbody>`;
+  }
+
+  function renderPositions(positions) {
+    const rows = positions.map((p) => `
+      <tr>
+        <td>${escapeHtml(p.instrument.symbol)}</td>
+        <td>${qty(p.quantity)}</td>
+        <td>${money(p.averagePrice ? p.averagePrice.value : null)}</td>
+        <td>${p.productType}</td>
+      </tr>`).join('');
+    $('#positionsTable').innerHTML = positions.length
+      ? `<thead><tr><th>Symbol</th><th>Qty</th><th>Avg price</th><th>Product</th></tr></thead><tbody>${rows}</tbody>`
+      : `<tbody><tr><td class="empty" colspan="4">No open positions.</td></tr></tbody>`;
+  }
+
+  async function refreshAll() {
+    try {
+      const [strategies, orders, positions, portfolio] = await Promise.all([
+        api('/strategies'), api('/orders'), api('/positions'), api('/portfolio'),
+      ]);
+      renderStrategies(strategies);
+      renderOrders(orders);
+      renderPositions(positions);
+      renderStats(portfolio);
+      $('#lastUpdated').textContent = 'updated ' + new Date().toLocaleTimeString();
+    } catch (err) {
+      $('#lastUpdated').textContent = 'error: ' + err.message;
+    }
+  }
+
+  $('#refreshBtn').addEventListener('click', () => refreshAll());
+
+  $('#strategiesTable').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    btn.disabled = true;
+    try {
+      await api(`/strategies/${btn.dataset.id}/${btn.dataset.action}`, { method: 'POST' });
+      await refreshAll();
+    } catch (err) {
+      alert('Failed: ' + err.message);
+      btn.disabled = false;
+    }
+  });
+
+  $('#evaluateBtn').addEventListener('click', async () => {
+    const resultEl = $('#evaluateResult');
+    $('#evaluateBtn').disabled = true;
+    try {
+      const signals = await api('/strategies/evaluate', { method: 'POST' });
+      if (!signals.length) {
+        resultEl.innerHTML = `<div class="toast">No active strategies to evaluate — start one above first.</div>`;
+      } else {
+        const rows = signals.map((s) => `
+          <tr>
+            <td>${escapeHtml(s.strategyId)}</td>
+            <td>${escapeHtml(s.instrument.symbol)}</td>
+            <td><span class="badge ${s.action === 'HOLD' ? 'inactive' : 'active'}">${s.action}</span></td>
+            <td>${escapeHtml(s.reason)}</td>
+          </tr>`).join('');
+        resultEl.innerHTML = `<table style="margin-top:10px"><thead><tr><th>Strategy</th><th>Symbol</th><th>Signal</th><th>Reason</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
+      await refreshAll();
+    } catch (err) {
+      resultEl.innerHTML = `<div class="toast error">${escapeHtml(err.message)}</div>`;
+    } finally {
+      $('#evaluateBtn').disabled = false;
+    }
+  });
+
+  $('#orderTypeSelect').addEventListener('change', (e) => {
+    $('#limitPriceLabel').style.display = e.target.value === 'LIMIT' ? 'flex' : 'none';
+  });
+
+  $('#paperTradeForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = new FormData(e.target);
+    const orderType = form.get('orderType');
+    const body = {
+      symbol: form.get('symbol').trim().toUpperCase(),
+      side: form.get('side'),
+      orderType,
+      quantity: Number(form.get('quantity')),
+    };
+    if (orderType === 'LIMIT') {
+      body.limitPrice = Number(form.get('limitPrice'));
+    }
+    const resultEl = $('#paperTradeResult');
+    try {
+      const order = await api('/papertrade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const ok = order.status !== 'REJECTED';
+      resultEl.innerHTML = `<div class="toast ${ok ? 'ok' : 'error'}">Order ${order.clientOrderId.slice(0, 8)}… → ${order.status}</div>`;
+      await refreshAll();
+    } catch (err) {
+      resultEl.innerHTML = `<div class="toast error">${escapeHtml(err.message)}</div>`;
+    }
+  });
+
+  refreshAll();
+  setInterval(refreshAll, 5000);
+</script>
+</body>
+</html>
